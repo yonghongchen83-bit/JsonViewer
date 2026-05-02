@@ -40,6 +40,10 @@ partial class Form1
         colType = new ColumnHeader();
         colSize = new ColumnHeader();
         colModified = new ColumnHeader();
+        previewTabs = new TabControl();
+        tabTree = new TabPage();
+        jsonNodeTree = new TreeView();
+        tabText = new TabPage();
         txtJsonPreview = new RichTextBox();
         topPanel.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)mainSplit).BeginInit();
@@ -50,6 +54,9 @@ partial class Form1
         rightSplit.Panel1.SuspendLayout();
         rightSplit.Panel2.SuspendLayout();
         rightSplit.SuspendLayout();
+        previewTabs.SuspendLayout();
+        tabTree.SuspendLayout();
+        tabText.SuspendLayout();
         SuspendLayout();
         // 
         // topPanel
@@ -123,7 +130,7 @@ partial class Form1
         // 
         // rightSplit.Panel2
         // 
-        rightSplit.Panel2.Controls.Add(txtJsonPreview);
+        rightSplit.Panel2.Controls.Add(previewTabs);
         rightSplit.Size = new Size(836, 652);
         rightSplit.SplitterDistance = 300;
         rightSplit.TabIndex = 0;
@@ -162,15 +169,56 @@ partial class Form1
         colModified.Text = "Modified";
         colModified.Width = 180;
         // 
+        // previewTabs
+        // 
+        previewTabs.Controls.Add(tabTree);
+        previewTabs.Controls.Add(tabText);
+        previewTabs.Dock = DockStyle.Fill;
+        previewTabs.Location = new Point(0, 0);
+        previewTabs.Name = "previewTabs";
+        previewTabs.SelectedIndex = 0;
+        previewTabs.Size = new Size(836, 348);
+        previewTabs.TabIndex = 0;
+        // 
+        // tabTree
+        // 
+        tabTree.Controls.Add(jsonNodeTree);
+        tabTree.Location = new Point(4, 24);
+        tabTree.Name = "tabTree";
+        tabTree.Padding = new Padding(3);
+        tabTree.Size = new Size(828, 320);
+        tabTree.TabIndex = 0;
+        tabTree.Text = "Tree";
+        tabTree.UseVisualStyleBackColor = true;
+        // 
+        // jsonNodeTree
+        // 
+        jsonNodeTree.Dock = DockStyle.Fill;
+        jsonNodeTree.Location = new Point(3, 3);
+        jsonNodeTree.Name = "jsonNodeTree";
+        jsonNodeTree.Size = new Size(822, 314);
+        jsonNodeTree.TabIndex = 0;
+        // 
+        // tabText
+        // 
+        tabText.Controls.Add(txtJsonPreview);
+        tabText.Location = new Point(4, 24);
+        tabText.Name = "tabText";
+        tabText.Padding = new Padding(3);
+        tabText.Size = new Size(828, 320);
+        tabText.TabIndex = 1;
+        tabText.Text = "Text";
+        tabText.UseVisualStyleBackColor = true;
+        // 
         // txtJsonPreview
         // 
         txtJsonPreview.BackColor = SystemColors.Window;
         txtJsonPreview.Dock = DockStyle.Fill;
         txtJsonPreview.Font = new Font("Consolas", 10F, FontStyle.Regular, GraphicsUnit.Point);
-        txtJsonPreview.Location = new Point(0, 0);
+        txtJsonPreview.Location = new Point(3, 3);
         txtJsonPreview.Name = "txtJsonPreview";
         txtJsonPreview.ReadOnly = true;
-        txtJsonPreview.Size = new Size(836, 348);
+        txtJsonPreview.Size = new Size(822, 314);
         txtJsonPreview.TabIndex = 0;
         txtJsonPreview.Text = "Select a JSON file to view pretty formatted content.";
         // 
@@ -195,6 +243,9 @@ partial class Form1
         rightSplit.Panel2.ResumeLayout(false);
         ((System.ComponentModel.ISupportInitialize)rightSplit).EndInit();
         rightSplit.ResumeLayout(false);
+        previewTabs.ResumeLayout(false);
+        tabTree.ResumeLayout(false);
+        tabText.ResumeLayout(false);
         ResumeLayout(false);
     }
 
@@ -211,5 +262,9 @@ partial class Form1
     private ColumnHeader colType;
     private ColumnHeader colSize;
     private ColumnHeader colModified;
+    private TabControl previewTabs;
+    private TabPage tabTree;
+    private TreeView jsonNodeTree;
+    private TabPage tabText;
     private RichTextBox txtJsonPreview;
 }

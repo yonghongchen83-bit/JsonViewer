@@ -22,9 +22,23 @@ public partial class Form1 : Form
     private static readonly string SettingsFilePath = Path.Combine(SettingsDirectoryPath, "settings.json");
     private bool suppressPersistLastFolder;
 
+    private enum JsonNodeColorKind
+    {
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Null,
+        Other
+    }
+
     public Form1()
     {
         InitializeComponent();
+        jsonNodeTree.DrawMode = TreeViewDrawMode.OwnerDrawText;
+        jsonNodeTree.HideSelection = false;
+        jsonNodeTree.DrawNode += jsonNodeTree_DrawNode;
     }
 
     private void Form1_Load(object sender, EventArgs e)
@@ -317,6 +331,7 @@ public partial class Form1 : Form
             JsonSerializerOptions options = CreatePrettyJsonOptions();
 
             string pretty = JsonSerializer.Serialize(document.RootElement, options);
+            PopulateTreeFromJsonElement(document.RootElement, "$root");
             DisplayJsonWithColor(pretty);
         }
         catch (JsonException ex)
@@ -335,6 +350,7 @@ public partial class Form1 : Form
         {
             string content = ReadTextWithBomDetection(filePath);
             List<string> prettyLines = new();
+            List<(int lineNumber, JsonElement element)> records = new();
             using StringReader reader = new(content);
             string? line;
             int lineNumber = 0;
@@ -355,6 +371,7 @@ public partial class Form1 : Form
                 prettyLines.Add($"// record {lineNumber}");
                 prettyLines.Add(pretty);
                 prettyLines.Add(string.Empty);
+                records.Add((lineNumber, document.RootElement.Clone()));
             }
 
             if (prettyLines.Count == 0)
@@ -363,6 +380,7 @@ public partial class Form1 : Form
                 return;
             }
 
+            PopulateTreeFromJsonLines(records);
             DisplayJsonWithColor(string.Join(Environment.NewLine, prettyLines));
         }
         catch (JsonException ex)
@@ -423,6 +441,8 @@ public partial class Form1 : Form
 
     private void SetPreviewMessage(string message)
     {
+        jsonNodeTree.Nodes.Clear();
+
         txtJsonPreview.SuspendLayout();
         txtJsonPreview.Text = message;
         txtJsonPreview.SelectionStart = 0;
@@ -430,6 +450,8 @@ public partial class Form1 : Form
         txtJsonPreview.SelectionColor = Color.Black;
         txtJsonPreview.SelectionLength = 0;
         txtJsonPreview.ResumeLayout();
+
+        previewTabs.SelectedTab = tabText;
     }
 
     private void DisplayJsonWithColor(string content)
@@ -449,6 +471,8 @@ public partial class Form1 : Form
         txtJsonPreview.SelectionLength = 0;
         txtJsonPreview.SelectionStart = 0;
         txtJsonPreview.ResumeLayout();
+
+        previewTabs.SelectedTab = tabTree;
     }
 
     private void ApplyColorForPattern(Regex pattern, Color color)
@@ -581,5 +605,128 @@ public partial class Form1 : Form
     private sealed class AppSettings
     {
         public string LastFolderPath { get; set; } = string.Empty;
+    }
+
+    private void PopulateTreeFromJsonElement(JsonElement rootElement, string rootLabel)
+    {
+        jsonNodeTree.BeginUpdate();
+        jsonNodeTree.Nodes.Clear();
+
+        TreeNode rootNode = CreateNodeForElement(rootLabel, rootElement);
+        jsonNodeTree.Nodes.Add(rootNode);
+        rootNode.Expand();
+
+        jsonNodeTree.EndUpdate();
+    }
+
+    private void PopulateTreeFromJsonLines(IEnumerable<(int lineNumber, JsonElement element)> records)
+    {
+        jsonNodeTree.BeginUpdate();
+        jsonNodeTree.Nodes.Clear();
+
+        foreach ((int lineNumber, JsonElement element) in records)
+        {
+            TreeNode node = CreateNodeForElement($"record {lineNumber}", element);
+            jsonNodeTree.Nodes.Add(node);
+        }
+
+        if (jsonNodeTree.Nodes.Count > 0)
+        {
+            jsonNodeTree.Nodes[0].Expand();
+        }
+
+        jsonNodeTree.EndUpdate();
+    }
+
+    private static TreeNode CreateNodeForElement(string label, JsonElement element)
+    {
+        TreeNode node = new(GetNodeCaption(label, element));
+        node.Tag = GetColorKind(element);
+
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (JsonProperty property in element.EnumerateObject())
+                {
+                    node.Nodes.Add(CreateNodeForElement(property.Name, property.Value));
+                }
+
+                break;
+            case JsonValueKind.Array:
+                int index = 0;
+                foreach (JsonElement child in element.EnumerateArray())
+                {
+                    node.Nodes.Add(CreateNodeForElement($"[{index}]", child));
+                    index++;
+                }
+
+                break;
+        }
+
+        return node;
+    }
+
+    private static string GetNodeCaption(string label, JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.Object => $"{label}: {{}}",
+            JsonValueKind.Array => $"{label}: []",
+            JsonValueKind.String => $"{label}: \"{element.GetString()}\"",
+            JsonValueKind.Number => $"{label}: {element.GetRawText()}",
+            JsonValueKind.True => $"{label}: true",
+            JsonValueKind.False => $"{label}: false",
+            JsonValueKind.Null => $"{label}: null",
+            _ => $"{label}: {element.GetRawText()}"
+        };
+    }
+
+    private static JsonNodeColorKind GetColorKind(JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.Object => JsonNodeColorKind.Object,
+            JsonValueKind.Array => JsonNodeColorKind.Array,
+            JsonValueKind.String => JsonNodeColorKind.String,
+            JsonValueKind.Number => JsonNodeColorKind.Number,
+            JsonValueKind.True => JsonNodeColorKind.Boolean,
+            JsonValueKind.False => JsonNodeColorKind.Boolean,
+            JsonValueKind.Null => JsonNodeColorKind.Null,
+            _ => JsonNodeColorKind.Other
+        };
+    }
+
+    private void jsonNodeTree_DrawNode(object? sender, DrawTreeNodeEventArgs e)
+    {
+        Color foreground = Color.Black;
+
+        if (e.Node.Tag is JsonNodeColorKind kind)
+        {
+            foreground = kind switch
+            {
+                JsonNodeColorKind.Object => Color.RoyalBlue,
+                JsonNodeColorKind.Array => Color.DarkOrange,
+                JsonNodeColorKind.String => Color.SaddleBrown,
+                JsonNodeColorKind.Number => Color.DarkCyan,
+                JsonNodeColorKind.Boolean => Color.Firebrick,
+                JsonNodeColorKind.Null => Color.Gray,
+                _ => Color.Black
+            };
+        }
+
+        bool selected = (e.State & TreeNodeStates.Selected) == TreeNodeStates.Selected;
+        Color backColor = selected ? SystemColors.Highlight : jsonNodeTree.BackColor;
+        Color textColor = selected ? SystemColors.HighlightText : foreground;
+
+        using SolidBrush backgroundBrush = new(backColor);
+        e.Graphics.FillRectangle(backgroundBrush, e.Bounds);
+
+        TextRenderer.DrawText(
+            e.Graphics,
+            e.Node.Text,
+            jsonNodeTree.Font,
+            e.Bounds,
+            textColor,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoClipping);
     }
 }
